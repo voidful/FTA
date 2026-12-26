@@ -33,7 +33,7 @@ results from the future. Recompute cached features before comparing runs.
 
 For your own CSV, use one row per date per symbol. Each window counts rows.
 A Series or a frame with a single `close` column is accepted, regardless of
-the column's capitalization. Use an increasing, unique time index per symbol.
+the column's capitalization or surrounding whitespace. Use an increasing, unique time index per symbol.
 
 ```python
 quotes = pd.read_csv("quotes.csv", parse_dates=["date"]).set_index("date").sort_index()
@@ -46,14 +46,26 @@ quotes["mean_3"] = quotes.groupby("symbol")["close"].transform(
 
 Install the full stack from this checkout with `python -m pip install .`.
 Tulipy may require a C compiler. For a single symbol with more than 500
-ordered observations, pass open, high, low, close and volume columns.
+ordered observations, pass open, high, low, close and volume columns. Column
+names are matched after trimming whitespace and ignoring case. Duplicate
+price or volume columns are ambiguous and rejected.
+
+For automated jobs, set `strict=True` to get a `ValueError` on fewer than
+501 rows. The default preserves the legacy return value (the input frame
+with no features added) and emits a `RuntimeWarning`. A short frame can
+still be used with `fta.sma` above.
+
+Individual indicators can require longer windows. In particular, the default
+200-period triple exponential moving average (`tema`) needs 598 observations
+for its first value. With 501–597 rows that column stays entirely missing
+while the other indicators are computed.
 
 ```python
 import pandas as pd
 import fta
 
 prices = pd.read_csv("ohlcv.csv", parse_dates=["date"]).set_index("date").sort_index()
-features = fta.TA_Features().get_all_indicators(prices)
+features = fta.TA_Features().get_all_indicators(prices, strict=True)
 print(features[["close", "sma"]].tail())
 ```
 

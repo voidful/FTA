@@ -7,13 +7,13 @@ import pandas as pd
 def sma(data, period=200):
     """Trailing mean of one ordered close series, preserving warm-up NaNs.
 
-    Accept a Series or a DataFrame with one case-insensitive close column.
+    Accept a Series or a DataFrame with one close column, ignoring case and outer whitespace.
     A missing observation makes the entire window incomplete.
     """
     if isinstance(period, bool) or not isinstance(period, Integral) or period < 1:
         raise ValueError("period must be a positive integer")
     if isinstance(data, pd.DataFrame):
-        matches = [i for i, name in enumerate(data.columns) if str(name).lower() == "close"]
+        matches = [i for i, name in enumerate(data.columns) if str(name).strip().lower() == "close"]
         if len(matches) != 1:
             raise ValueError("expected exactly one close column")
         data = data.iloc[:, matches[0]]

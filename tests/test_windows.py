@@ -62,3 +62,45 @@ class BulkIndicatorsTest(unittest.TestCase):
         self.assertTrue(result.columns.is_unique)
         pd.testing.assert_series_equal(result.sma, fta.sma(original))
         pd.testing.assert_frame_equal(data, original)
+
+
+class InputContractTest(unittest.TestCase):
+    def test_preserve_labels_and_reject_collisions(self):
+        data = pd.DataFrame({"　Close　": [1.2, 2.2, 3.2]})
+        self.assertAlmostEqual(fta.sma(data, 3).iloc[-1], 2.2)
+        self.assertEqual(list(data.columns), ["　Close　"])
+        with self.assertRaisesRegex(ValueError, "one close"):
+            fta.sma(data.assign(CLOSE=1), 3)
+
+    def test_machine_readable_history_limit(self):
+        indicators = fta.TA_Features()
+        for size in (0, 3, 500):
+            data = pd.DataFrame({"close": range(size)})
+            with self.assertWarnsRegex(RuntimeWarning, "501"):
+                self.assertIs(indicators.get_all_indicators(data), data)
+            with self.assertRaisesRegex(ValueError, f"501 rows, got {size}"):
+                indicators.get_all_indicators(data, strict=True)
+
+    def test_tema_warmup_is_not_an_invalid_option(self):
+        tema = fta.TA_Features.pantulipy_indicators["tema"]
+        for period in (2, 3, 14, 200):
+            prefix = 3 * (period - 1)
+            price = pd.Series(range(prefix + 2), name="close")
+            short = tema(price.iloc[:prefix], period=period)
+            self.assertTrue(short.isna().all())
+            complete = tema(price, period=period)
+            pd.testing.assert_series_equal(short, complete.iloc[:prefix])
+            self.assertEqual(complete.count(), 2)
+        with self.assertRaisesRegex(ValueError, "positive integer"):
+            tema(price, period=0)
+
+    def test_minimum_full_frame_and_padded_columns(self):
+        price = pd.Series(range(10, 511), index=pd.date_range("2024-01-01", periods=501))
+        data = pd.DataFrame({" Open ": price, "High": price + 2, "Low": price - 1,
+                             "　CLOSE ": price + 1, "Volume": price * 3})
+        original = data.copy()
+        result = fta.TA_Features().get_all_indicators(data, strict=True)
+        pd.testing.assert_series_equal(result.sma, fta.sma(data))
+        pd.testing.assert_frame_equal(data, original)
+        with self.assertRaisesRegex(ValueError, "one close"):
+            fta.TA_Features().get_all_indicators(data.assign(close=2), strict=True)

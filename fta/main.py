@@ -1,12 +1,26 @@
 # To access Tulip indicators w/default values
 # Only one of these may be necessary
 
+import warnings
+
 from .pantulipy import *
 from .pantulipy import _DEFAULTLESS_INDICATORS
 
 import pandas_ta as ta
 
 import pandas as pd
+
+
+def _prepare_ohlcv(data):
+    """Return an independent frame with one numeric column per input."""
+    if not isinstance(data, pd.DataFrame):
+        raise TypeError("expected a pandas DataFrame with OHLCV columns")
+    frame = data.rename(columns=lambda name: str(name).strip().lower()).copy()
+    for key in ("open", "high", "low", "close", "volume"):
+        if list(frame.columns).count(key) != 1:
+            raise ValueError(f"expected exactly one {key} column")
+        frame[key] = pd.to_numeric(frame[key], errors="coerce")
+    return frame
 
 
 def GetDayOfWeek(datetimes,
@@ -143,12 +157,7 @@ class TA_Features:
             :param: data - DataFrame with columns: 'open' 'high' 'low' 'close' 'volume'
             :param: unique - True would exclude all indicators that Tulip also has
         """
-        data = data.rename(columns=str.lower)
-        data['open'] = pd.to_numeric(data['open'], errors='coerce')
-        data['high'] = pd.to_numeric(data['high'], errors='coerce')
-        data['low'] = pd.to_numeric(data['low'], errors='coerce')
-        data['close'] = pd.to_numeric(data['close'], errors='coerce')
-        data['volume'] = pd.to_numeric(data['volume'], errors='coerce')
+        data = _prepare_ohlcv(data)
         open_ = data['open']
         high = data['high']
         low = data['low']
@@ -180,26 +189,27 @@ class TA_Features:
             :param: data - DataFrame with columns: 'open' 'high' 'low' 'close' 'volume'
             :param: unique - True would exclude all indicators that Pandas_TA has also
         """
-        data = data.rename(columns=str.lower)
-        data['open'] = pd.to_numeric(data['open'], errors='coerce')
-        data['high'] = pd.to_numeric(data['high'], errors='coerce')
-        data['low'] = pd.to_numeric(data['low'], errors='coerce')
-        data['close'] = pd.to_numeric(data['close'], errors='coerce')
-        data['volume'] = pd.to_numeric(data['volume'], errors='coerce')
+        data = _prepare_ohlcv(data)
         ind = self.unique_pantulipy_indicators if unique else self.pantulipy_indicators
         for name, function in ind.items():
             if name not in _DEFAULTLESS_INDICATORS:
                 data = pd.concat([data, function(data)], axis=1)
         return self._remove_duplicate_columns(data)
 
-    def get_all_indicators(self, data=None, **kwargs):
+    def get_all_indicators(self, data=None, *, strict=False, **kwargs):
+        """Compute all Tulipy and Pandas TA indicators for a single OHLCV frame.
+
+        Set strict=True to raise on fewer than 501 rows instead of warning
+        and returning the input unchanged.
         """
-            Get all Tulipy and Pandas_TA indicators
-            :param: data = DataFrame with columns: 'open' 'high' 'low' 'close' 'volume'
-        """
-        if len(data) > 500:
-            data = self.get_all_pandas_ta_indicators(data, unique=True)
-            data = self.get_all_pantulipy_indicators(data, unique=False)
-        else:
-            print("Num of data should larger then 500.")
-        return data
+        if not isinstance(data, pd.DataFrame):
+            raise TypeError("expected a pandas DataFrame with OHLCV columns")
+        if len(data) < 501:
+            message = (f"All indicators need at least 501 rows, got {len(data)}. "
+                       "No indicators calculated. Use fta.sma for a single moving average.")
+            if strict:
+                raise ValueError(message)
+            warnings.warn(message, RuntimeWarning, stacklevel=2)
+            return data
+        data = self.get_all_pandas_ta_indicators(data, unique=True)
+        return self.get_all_pantulipy_indicators(data, unique=False)

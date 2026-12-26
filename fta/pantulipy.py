@@ -781,6 +781,14 @@ def tema(data, period=200):
     :param int period: number of period used for indicators calcs.
     :return pd.Series: indicator results as pandas Series instance.
     """
+    if isinstance(period, bool) or not isinstance(period, (int, np.integer)) or period < 1:
+        raise ValueError("period must be a positive integer")
+    # Three successive EMA warm-ups consume 3 * (period - 1) rows.
+    # Tulipy raises InvalidOptionError if no value can yet be computed.
+    if len(data) <= 3 * (int(period) - 1):
+        if isinstance(data, pd.DataFrame) and "close" not in data:
+            raise ValueError("expected a close column")
+        return pd.Series(np.nan, index=data.index, name="tema", dtype=float)
     return _tup(getattr(tulipy, 'tema'), data, period)
 
 
