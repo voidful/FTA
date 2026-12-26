@@ -47,7 +47,7 @@ def GetDayOfWeek(datetimes,
 
 class TA_Features:
     """
-        Get 144 Unique Indicator Values based on a DataFrame,
+        Calculate indicators based on a DataFrame,
         with columns: 'open' 'high' 'low' 'close' 'volume'.
         Using Tulip indicators and Pandas_TA Indicators.
     """
@@ -143,7 +143,7 @@ class TA_Features:
             :param: data - DataFrame with columns: 'open' 'high' 'low' 'close' 'volume'
             :param: unique - True would exclude all indicators that Tulip also has
         """
-        data.columns = map(str.lower, data.columns)
+        data = data.rename(columns=str.lower)
         data['open'] = pd.to_numeric(data['open'], errors='coerce')
         data['high'] = pd.to_numeric(data['high'], errors='coerce')
         data['low'] = pd.to_numeric(data['low'], errors='coerce')
@@ -168,8 +168,8 @@ class TA_Features:
                                           close=close,
                                           volume=volume)
             if type(indicator_data) == tuple:  # tuple of dataframes
-                for i in range(0, len(indicator_data)):
-                    data = self._append_column(data, indicator_data.iloc[i])
+                for frame in indicator_data:
+                    data = self._append_column(data, frame)
             else:
                 data = self._append_column(data, indicator_data)
         return self._remove_duplicate_columns(data)
@@ -180,7 +180,7 @@ class TA_Features:
             :param: data - DataFrame with columns: 'open' 'high' 'low' 'close' 'volume'
             :param: unique - True would exclude all indicators that Pandas_TA has also
         """
-        data.columns = map(str.lower, data.columns)
+        data = data.rename(columns=str.lower)
         data['open'] = pd.to_numeric(data['open'], errors='coerce')
         data['high'] = pd.to_numeric(data['high'], errors='coerce')
         data['low'] = pd.to_numeric(data['low'], errors='coerce')
@@ -198,7 +198,6 @@ class TA_Features:
             :param: data = DataFrame with columns: 'open' 'high' 'low' 'close' 'volume'
         """
         if len(data) > 500:
-            data.columns = map(str.lower, data.columns)
             data = self.get_all_pandas_ta_indicators(data, unique=True)
             data = self.get_all_pantulipy_indicators(data, unique=False)
         else:

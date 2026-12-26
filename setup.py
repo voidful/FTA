@@ -12,13 +12,12 @@ setup(
     author_email='voidful.stack@gmail.com',
     long_description=open("README.md", encoding="utf8").read(),
     long_description_content_type="text/markdown",
-    setup_requires=['setuptools-git'],
     classifiers=[
         'Development Status :: 4 - Beta',
         "License :: OSI Approved :: Apache Software License",
         "Programming Language :: Python"
     ],
-    license_files="Apache",
+    license_files=["LICENSE"],
     keywords='finance',
     packages=find_packages(),
     install_requires=required,

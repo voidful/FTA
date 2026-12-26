@@ -5,6 +5,8 @@ import numpy as np
 import pandas as pd
 import tulipy
 
+from .moving import sma
+
 _OHLCV = ['open', 'high', 'low', 'close', 'volume']
 _FUNCS = sorted([f for f in dir(tulipy) if f[0].islower() and 'lib' not in f])
 _FUNCTIONS_REFERENCES = {fn: n for n, fn in enumerate(_FUNCS)}
@@ -40,9 +42,9 @@ def _get_ohlcv_arrays(fn, ohlc):
         assert len(params) == 1, \
             ('{} requires pd.DataFrame with columns {}, not pd.Series'
              .format(fn.__name__, params))
-        return np.asarray([ohlc.values])
+        return np.asarray([ohlc.values], dtype=np.float64)
     else:
-        return ohlc[params].T.values
+        return ohlc[params].to_numpy(dtype=np.float64).T
 
 
 def _tup(fn, ohlc, *args, **kwargs):
@@ -58,26 +60,28 @@ def _tup(fn, ohlc, *args, **kwargs):
     fn_params = list(args) + list(kwargs.values())
     fn_name = fn.__name__.upper()
     data = fn(*_get_ohlcv_arrays(fn, ohlc), *fn_params)
+    # Keep the missing prefix. Backfilling would expose a later observation
+    # to every row before the first complete window.
     if data is not None:
         if type(data) == tuple:
-            data_tmp = pd.DataFrame()
+            data_tmp = pd.DataFrame(index=ohlc.index)
             i = 0
             for arr in data:
                 num_rows = len(ohlc) - len(arr)
                 result = list((np.nan,) * num_rows) + arr.tolist()
-                suffix = _fx_column_names[fn_name][i] if fn_name in _fx_column_names.keys() else i
+                suffix = _fx_column_names[fn_name][i] if fn_name in _fx_column_names.keys() else str(i)
                 data_tmp = pd.concat([
                     data_tmp,
                     pd.Series(result,
                               index=ohlc.index,
-                              name=f'{fn_name.lower()}_{suffix.lower()}').bfill()
+                              name=f'{fn_name.lower()}_{suffix.lower()}')
                 ], axis=1)
                 i += 1
             data = data_tmp.copy()
         else:
             num_rows = len(ohlc) - len(data)
             result = list((np.nan,) * num_rows) + data.tolist()
-            data = pd.Series(result, index=ohlc.index, name=fn_name.lower()).bfill()
+            data = pd.Series(result, index=ohlc.index, name=fn_name.lower())
     return data
 
 
@@ -737,18 +741,6 @@ def rsi(data, period=14):
     :return pd.Series: indicator results as pandas Series instance.
     """
     return _tup(getattr(tulipy, 'rsi'), data, period)
-
-
-def sma(data, period=200):
-    """
-    Simple Moving Average.
-    https://tulipindicators.org/sma
-
-    :param pd.DataFrame data: a DataFrame instance with data columns (open, high, low, close, volume).
-    :param int period: number of period used for indicators calcs.
-    :return pd.Series: indicator results as pandas Series instance.
-    """
-    return _tup(getattr(tulipy, 'sma'), data, period)
 
 
 def stderr(data, period=50):

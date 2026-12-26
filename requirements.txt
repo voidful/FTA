@@ -24,6 +24,7 @@ jinja2==3.1.6
 nlp2==1.9.4
 
 # ========== Trading & market data ==========
+tulipy>=0.4.0
 twstock==1.4.0
 yfinance==0.2.66
 
