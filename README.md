@@ -2,6 +2,8 @@
 
 Technical Analysis On Finance Data
 
+[Python package](setup.py) · [Dependencies](requirements.txt) · [Tests](tests) · [License](LICENSE)
+
 ## Try a single indicator offline
 
 In the cloned repository, install pandas with `python -m pip install pandas`.
